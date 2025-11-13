@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简网址导航</title>
+    <meta name="description" content="个人定制化网址导航，支持添加、编辑、删除常用网站链接">
+    <meta name="keywords" content="网址导航,书签,个人导航,链接管理">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔗</text></svg>">
+    <style>
+        :root {
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --accent: #bb86fc;
+            --accent-hover: #9d5fd3;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .datetime-container {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .date-display {
+            font-size: 1.2rem;
+            font-weight: 300;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+        
+        .time-display {
+            font-size: 3rem;
+            font-weight: 300;
+            color: var(--accent);
+            text-shadow: 0 0 10px rgba(187, 134, 252, 0.5);
+        }
+        
+        .search-box {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 50px;
+        }
+        
+        .search-box input {
+            width: 60%;
+            max-width: 500px;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 30px 0 0 30px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            outline: none;
+            box-shadow: var(--shadow);
+        }
+        
+        .search-box button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 0 30px 30px 0;
+            background: var(--accent);
+            color: var(--bg-primary);
+            font-weight: bold;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .search-box button:hover {
+            background: var(--accent-hover);
+        }
+        
+        .links-container {
+            position: relative;
+        }
+        
+        .links-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 15px;
+        }
+        
+        .link-item {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 10px 15px;
+            text-align: center;
+            transition: var(--transition);
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 60px;
+        }
+        
+        .link-item:hover {
+            transform: translateY(-5px);
+            background: var(--bg-tertiary);
+        }
+        
+        .link-item .name {
+            font-size: 15px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .add-item {
+            background: rgba(187, 134, 252, 0.1);
+            border: 2px dashed var(--accent);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .add-item:hover {
+            background: rgba(187, 134, 252, 0.2);
+        }
+        
+        .add-icon {
+            font-size: 28px;
+            font-weight: 300;
+            color: var(--accent);
+        }
+        
+        /* 右键菜单样式 */
+        .context-menu {
+            display: none;
+            position: absolute;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            overflow: hidden;
+        }
+        
+        .context-menu ul {
+            list-style: none;
+        }
+        
+        .context-menu li {
+            padding: 8px 20px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .context-menu li:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        /* 编辑弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: var(--bg-secondary);
+            padding: 25px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal h3 {
+            margin-bottom: 15px;
+            color: var(--accent);
+        }
+        
+        .modal input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            background: var(--bg-tertiary);
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: var(--text-primary);
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .modal button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: var(--transition);
+        }
+        
+        .modal .save-btn {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+        
+        .modal .save-btn:hover {
+            background: var(--accent-hover);
+        }
+        
+        .modal .cancel-btn {
+            background: #444;
+            color: var(--text-primary);
+        }
+        
+        .modal .cancel-btn:hover {
+            background: #555;
+        }
+        
+        @media (max-width: 768px) {
+            .date-display {
+                font-size: 1rem;
+            }
+            
+            .time-display {
+                font-size: 2rem;
+            }
+            
+            .search-box input {
+                width: 70%;
+            }
+            
+            .links-grid {
+                grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="datetime-container">
+            <div class="date-display" id="dateDisplay">2023年11月15日 星期三</div>
+            <div class="time-display" id="timeDisplay">00:00:00</div>
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="百度搜索...">
+            <button id="searchBtn">搜索</button>
+        </div>
+        
+        <div class="links-container">
+            <div class="links-grid" id="linksGrid">
+                <!-- 链接将通过JavaScript动态生成 -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- 右键菜单 -->
+    <div class="context-menu" id="contextMenu">
+        <ul>
+            <li data-action="edit">编辑</li>
+            <li data-action="delete">删除</li>
+        </ul>
+    </div>
+    
+    <!-- 编辑弹窗 -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <h3 id="modalTitle">编辑网址</h3>
+            <input type="text" id="editName" placeholder="网站名称">
+            <input type="text" id="editUrl" placeholder="网站URL">
+            <div class="modal-buttons">
+                <button class="cancel-btn" id="cancelBtn">取消</button>
+                <button class="save-btn" id="saveBtn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 应用状态管理
+        const AppState = {
+            links: [],
+            currentEditIndex: -1,
+            isAdding: false
+        };
+
+        // DOM元素缓存
+        const DOM = {
+            dateDisplay: document.getElementById('dateDisplay'),
+            timeDisplay: document.getElementById('timeDisplay'),
+            searchInput: document.getElementById('searchInput'),
+            searchBtn: document.getElementById('searchBtn'),
+            linksGrid: document.getElementById('linksGrid'),
+            contextMenu: document.getElementById('contextMenu'),
+            editModal: document.getElementById('editModal'),
+            editName: document.getElementById('editName'),
+            editUrl: document.getElementById('editUrl'),
+            modalTitle: document.getElementById('modalTitle'),
+            saveBtn: document.getElementById('saveBtn'),
+            cancelBtn: document.getElementById('cancelBtn')
+        };
+
+        // 工具函数
+        const Utils = {
+            // 从localStorage获取数据
+            getFromStorage: (key) => {
+                const data = localStorage.getItem(key);
+                return data ? JSON.parse(data) : null;
+            },
+            
+            // 保存数据到localStorage
+            saveToStorage: (key, data) => {
+                localStorage.setItem(key, JSON.stringify(data));
+            },
+            
+            // 格式化日期时间
+            formatDateTime: () => {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                const date = now.getDate();
+                const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+                const weekDay = weekDays[now.getDay()];
+                
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                
+                return {
+                    date: `${year}年${month}月${date}日 星期${weekDay}`,
+                    time: `${hours}:${minutes}:${seconds}`
+                };
+            },
+            
+            // 验证URL格式
+            isValidUrl: (url) => {
+                try {
+                    new URL(url);
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+        };
+
+        // 初始化默认链接
+        const defaultLinks = [
+            { name: "GitHub", url: "https://github.com" },
+            { name: "知乎", url: "https://zhihu.com" },
+            { name: "B站", url: "https://bilibili.com" },
+            { name: "微博", url: "https://weibo.com" },
+            { name: "豆瓣", url: "https://douban.com" },
+            { name: "淘宝", url: "https://taobao.com" },
+            { name: "京东", url: "https://jd.com" },
+            { name: "网易云", url: "https://music.163.com" },
+            { name: "百度翻译", url: "https://fanyi.baidu.com" },
+            { name: "百度地图", url: "https://map.baidu.com" }
+        ];
+
+        // 核心功能
+        const Core = {
+            // 初始化应用
+            init: () => {
+                Core.loadLinks();
+                Core.renderLinks();
+                Core.updateDateTime();
+                Core.setupEventListeners();
+                setInterval(Core.updateDateTime, 1000);
+            },
+            
+            // 加载链接数据
+            loadLinks: () => {
+                const savedLinks = Utils.getFromStorage('myLinks');
+                AppState.links = savedLinks || defaultLinks;
+            },
+            
+            // 渲染链接列表
+            renderLinks: () => {
+                DOM.linksGrid.innerHTML = '';
+                
+                // 渲染普通链接
+                AppState.links.forEach((link, index) => {
+                    const linkItem = document.createElement('div');
+                    linkItem.className = 'link-item';
+                    linkItem.setAttribute('data-index', index);
+                    linkItem.innerHTML = `<div class="name">${link.name}</div>`;
+                    DOM.linksGrid.appendChild(linkItem);
+                });
+                
+                // 添加"添加网站"按钮
+                const addItem = document.createElement('div');
+                addItem.className = 'link-item add-item';
+                addItem.setAttribute('data-action', 'add');
+                addItem.innerHTML = `<div class="add-icon">+</div>`;
+                DOM.linksGrid.appendChild(addItem);
+            },
+            
+            // 更新日期时间显示
+            updateDateTime: () => {
+                const { date, time } = Utils.formatDateTime();
+                DOM.dateDisplay.textContent = date;
+                DOM.timeDisplay.textContent = time;
+            },
+            
+            // 设置事件监听器
+            setupEventListeners: () => {
+                // 搜索功能
+                DOM.searchBtn.addEventListener('click', Core.handleSearch);
+                DOM.searchInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') Core.handleSearch();
+                });
+                
+                // 链接点击事件
+                DOM.linksGrid.addEventListener('click', (e) => {
+                    const linkItem = e.target.closest('.link-item');
+                    if (linkItem) {
+                        const action = linkItem.getAttribute('data-action');
+                        
+                        if (action === 'add') {
+                            // 添加网站
+                            AppState.isAdding = true;
+                            AppState.currentEditIndex = -1;
+                            DOM.modalTitle.textContent = '添加网址';
+                            DOM.editName.value = '';
+                            DOM.editUrl.value = '';
+                            DOM.editModal.style.display = 'flex';
+                        } else {
+                            // 打开链接
+                            const index = parseInt(linkItem.getAttribute('data-index'));
+                            window.open(AppState.links[index].url, '_blank');
+                        }
+                    }
+                });
+                
+                // 链接右键事件
+                DOM.linksGrid.addEventListener('contextmenu', (e) => {
+                    const linkItem = e.target.closest('.link-item');
+                    if (linkItem && !linkItem.getAttribute('data-action')) {
+                        e.preventDefault();
+                        AppState.currentEditIndex = parseInt(linkItem.getAttribute('data-index'));
+                        Core.showContextMenu(e);
+                    }
+                });
+                
+                // 右键菜单事件
+                DOM.contextMenu.addEventListener('click', (e) => {
+                    const action = e.target.getAttribute('data-action');
+                    if (action === 'edit') {
+                        Core.showEditModal();
+                    } else if (action === 'delete') {
+                        Core.deleteLink();
+                    }
+                });
+                
+                // 弹窗按钮事件
+                DOM.saveBtn.addEventListener('click', Core.saveLink);
+                DOM.cancelBtn.addEventListener('click', Core.closeModal);
+                
+                // 点击页面任意位置关闭右键菜单
+                document.addEventListener('click', () => {
+                    DOM.contextMenu.style.display = 'none';
+                });
+            },
+            
+            // 处理搜索
+            handleSearch: () => {
+                const query = DOM.searchInput.value.trim();
+                if (query) {
+                    window.open(`https://www.baidu.com/s?wd=${encodeURIComponent(query)}`, '_blank');
+                }
+            },
+            
+            // 显示右键菜单
+            showContextMenu: (e) => {
+                DOM.contextMenu.style.display = 'block';
+                DOM.contextMenu.style.left = e.pageX + 'px';
+                DOM.contextMenu.style.top = e.pageY + 'px';
+            },
+            
+            // 显示编辑弹窗
+            showEditModal: () => {
+                const link = AppState.links[AppState.currentEditIndex];
+                DOM.modalTitle.textContent = '编辑网址';
+                DOM.editName.value = link.name;
+                DOM.editUrl.value = link.url;
+                DOM.editModal.style.display = 'flex';
+            },
+            
+            // 关闭弹窗
+            closeModal: () => {
+                DOM.editModal.style.display = 'none';
+                DOM.contextMenu.style.display = 'none';
+                AppState.isAdding = false;
+            },
+            
+            // 保存链接
+            saveLink: () => {
+                const name = DOM.editName.value.trim();
+                const url = DOM.editUrl.value.trim();
+                
+                if (!name || !url) {
+                    alert('请填写网站名称和URL');
+                    return;
+                }
+                
+                // 确保URL有协议前缀
+                const fullUrl = url.startsWith('http') ? url : `https://${url}`;
+                
+                if (!Utils.isValidUrl(fullUrl)) {
+                    alert('请输入有效的URL');
+                    return;
+                }
+                
+                if (AppState.isAdding) {
+                    // 添加新链接
+                    AppState.links.push({ name, url: fullUrl });
+                } else {
+                    // 编辑现有链接
+                    AppState.links[AppState.currentEditIndex] = { name, url: fullUrl };
+                }
+                
+                // 保存到localStorage
+                Utils.saveToStorage('myLinks', AppState.links);
+                
+                // 重新渲染链接列表
+                Core.renderLinks();
+                Core.closeModal();
+            },
+            
+            // 删除链接
+            deleteLink: () => {
+                if (AppState.currentEditIndex === -1) return;
+                
+                if (confirm('确定要删除这个网址吗？')) {
+                    AppState.links.splice(AppState.currentEditIndex, 1);
+                    Utils.saveToStorage('myLinks', AppState.links);
+                    Core.renderLinks();
+                    DOM.contextMenu.style.display = 'none';
+                }
+            }
+        };
+
+        // 页面加载完成后初始化应用
+        window.addEventListener('DOMContentLoaded', Core.init);
+    </script>
+</body>
+</html>
